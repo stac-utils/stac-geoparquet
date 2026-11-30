@@ -249,17 +249,21 @@ def to_item_collection(df: geopandas.GeoDataFrame) -> pystac.ItemCollection:
             row in the in the GeoDataFrame.
     """
     df2 = df.copy()
-    datelike = df2.select_dtypes(
-        include=["datetime64[ns, UTC]", "datetime64[ns]"]
-    ).columns
-    for k in datelike:
+    for k, dtype in df2.dtypes.items():
+        if not pd.api.types.is_datetime64_any_dtype(dtype):
+            continue
+
+        values = df2[k]
         # %f isn't implemented in pyarrow
         # https://github.com/apache/arrow/issues/20146
-        if isinstance(df2[k].dtype, pd.ArrowDtype):
-            df2[k] = df2[k].astype("datetime64[ns, utc]")
+        if isinstance(dtype, pd.ArrowDtype):
+            values = values.astype("datetime64[ns, utc]")
+        elif isinstance(dtype, pd.DatetimeTZDtype):
+            # The trailing Z in the format below denotes UTC.
+            values = values.dt.tz_convert("UTC")
 
         df2[k] = (
-            df2[k].dt.strftime("%Y-%m-%dT%H:%M:%S.%fZ").fillna("").replace({"": None})
+            values.dt.strftime("%Y-%m-%dT%H:%M:%S.%fZ").fillna("").replace({"": None})
         )
 
     records = [
