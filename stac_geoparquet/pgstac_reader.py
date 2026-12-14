@@ -11,7 +11,6 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Literal
 
-import orjson
 import psycopg
 import psycopg_pool
 import pyarrow as pa
@@ -20,7 +19,7 @@ import pypgstac.hydration
 import shapely.wkb
 from psycopg import sql
 from psycopg.rows import tuple_row
-from psycopg.types.json import Jsonb, set_json_dumps, set_json_loads
+from psycopg.types.json import Jsonb
 from pypgstac.hydration import DO_NOT_MERGE_MARKER
 
 from stac_geoparquet._wkb import ewkb_to_iso
@@ -33,19 +32,6 @@ from stac_geoparquet.arrow import (
 )
 from stac_geoparquet.arrow._api import parse_stac_items_to_parquet
 from stac_geoparquet.arrow._util import env_flag, resolve_output_path_and_filesystem
-
-logger = logging.getLogger(__name__)
-
-
-def dumps(data: dict) -> str:
-    """
-    Custom JSON dumps function for psycopg.
-    """
-    return orjson.dumps(data).decode()
-
-
-set_json_dumps(dumps)
-set_json_loads(orjson.loads)
 
 logger = logging.getLogger(__name__)
 

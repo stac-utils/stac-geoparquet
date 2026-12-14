@@ -2,11 +2,10 @@
 
 from __future__ import annotations
 
+import json
 from collections.abc import Iterable, Sequence
 from pathlib import Path
 from typing import Any
-
-import orjson
 
 from stac_geoparquet.arrow._util import batched_iter
 
@@ -24,21 +23,21 @@ def read_json(
                 # Support ndjson or json list/FeatureCollection without any whitespace
                 # (all on first line)
                 for line in f:
-                    item = orjson.loads(line.strip())
+                    item = json.loads(line.strip())
                     if isinstance(item, list):
                         yield from item
                     elif "features" in item:
                         yield from item["features"]
                     else:
                         yield item
-            except orjson.JSONDecodeError:
+            except json.JSONDecodeError:
                 f.seek(0)
                 # read full json file as either a list or FeatureCollection
-                json = orjson.loads(f.read())
-                if isinstance(json, list):
-                    yield from json
+                data = json.load(f)
+                if isinstance(data, list):
+                    yield from data
                 else:
-                    yield from json["features"]
+                    yield from data["features"]
 
 
 def read_json_chunked(

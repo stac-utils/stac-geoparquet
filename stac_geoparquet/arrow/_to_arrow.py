@@ -1,9 +1,9 @@
 """Convert STAC data into Arrow tables"""
 
+import json
 import logging
 
 import numpy as np
-import orjson
 import pyarrow as pa
 import pyarrow.compute as pc
 
@@ -219,7 +219,9 @@ def assign_geoarrow_metadata(
     ext_metadata = {"crs": WGS84_CRS_JSON}
     field_metadata = {
         b"ARROW:extension:name": b"geoarrow.wkb",
-        b"ARROW:extension:metadata": orjson.dumps(ext_metadata),
+        b"ARROW:extension:metadata": json.dumps(
+            ext_metadata, separators=(",", ":")
+        ).encode(),
     }
     new_field = existing_field.with_metadata(field_metadata)
     return batch.set_column(

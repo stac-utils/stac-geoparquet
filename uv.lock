@@ -3788,7 +3788,6 @@ default-groups = ["dev", "docs"]
 dependencies = [
     { name = "ciso8601" },
     { name = "geopandas" },
-    { name = "orjson" },
     { name = "packaging" },
     { name = "pandas", version = "2.3.3", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
     { name = "pandas", version = "3.0.3", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.11'" },
@@ -3845,7 +3844,6 @@ requires-dist = [
     { name = "ciso8601" },
     { name = "deltalake", marker = "extra == 'deltalake'", specifier = "<1" },
     { name = "geopandas" },
-    { name = "orjson" },
     { name = "packaging" },
     { name = "pandas" },
     { name = "psutil", specifier = ">=7.0.0" },
