@@ -2,6 +2,13 @@
 
 This is a list of changes to `stac-geoparquet`.
 
+## [0.9.1](https://github.com/stac-utils/stac-geoparquet/compare/0.9.0...0.9.1) (2026-12-15)
+
+
+### Bug Fixes
+
+* remove orjson ([#222](https://github.com/stac-utils/stac-geoparquet/issues/222)) ([7528d3b](https://github.com/stac-utils/stac-geoparquet/commit/7528d3b8adf9062ffd3283601bd4a333c477646e))
+
 ## [0.9.0](https://github.com/stac-utils/stac-geoparquet/compare/0.8.3...0.9.0) (2026-11-20)
 
 
