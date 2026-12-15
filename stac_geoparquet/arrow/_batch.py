@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import logging
 import os
 import sys
@@ -8,7 +9,6 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
-import orjson
 import pyarrow as pa
 import pyarrow.compute as pc
 import pystac
@@ -277,7 +277,7 @@ class StacJsonBatch:
     def to_ndjson(self, dest: str | Path | os.PathLike[bytes]) -> None:
         with open(dest, "ab") as f:
             for item_dict in self.iter_dicts():
-                f.write(orjson.dumps(item_dict))
+                f.write(json.dumps(item_dict, separators=(",", ":")).encode())
                 f.write(b"\n")
 
 
