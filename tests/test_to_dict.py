@@ -2,9 +2,12 @@ import datetime
 import pathlib
 
 import geopandas
+import pandas as pd
+import pyarrow as pa
 import pystac
 import pytest
 from pystac import Asset, Item
+from shapely.geometry import box
 
 import stac_geoparquet
 
@@ -14,6 +17,56 @@ HERE = pathlib.Path(__file__).parent
 @pytest.fixture
 def naip():
     return geopandas.read_parquet(HERE / "data" / "naip.parquet")
+
+
+@pytest.mark.parametrize(
+    ("unit", "fraction"),
+    [("ns", ".123456"), ("us", ".123456"), ("ms", ".123000"), ("s", "")],
+)
+@pytest.mark.parametrize(
+    ("timezone", "utc_hour"), [(None, "12"), ("UTC", "12"), ("Europe/Paris", "11")]
+)
+@pytest.mark.parametrize("arrow_backed", [False, True], ids=["pandas", "arrow"])
+def test_to_item_collection_datetime_precision(
+    unit, fraction, timezone, utc_hour, arrow_backed
+):
+    datetimes = pd.DatetimeIndex(
+        ["2020-01-01T12:00:00.123456", None], tz=timezone
+    ).as_unit(unit)
+    if arrow_backed:
+        datetimes = pd.array(
+            datetimes, dtype=pd.ArrowDtype(pa.timestamp(unit, timezone))
+        )
+
+    start = "2020-01-01T00:00:00Z"
+    end = "2020-01-02T00:00:00Z"
+    feature = {
+        "type": "Feature",
+        "stac_version": "1.0.0",
+        "geometry": box(0, 0, 1, 1),
+        "bbox": {"xmin": 0.0, "ymin": 0.0, "xmax": 1.0, "ymax": 1.0},
+        "assets": {"data": {"href": "https://example.com/a.tif"}},
+        "links": [],
+        "start_datetime": start,
+        "end_datetime": end,
+    }
+    df = geopandas.GeoDataFrame(
+        [{**feature, "id": "instant"}, {**feature, "id": "interval"}],
+        geometry="geometry",
+        crs="EPSG:4326",
+    )
+    df["datetime"] = datetimes
+
+    instant, interval = stac_geoparquet.to_item_collection(df)
+
+    assert instant.to_dict()["properties"]["datetime"] == (
+        f"2020-01-01T{utc_hour}:00:00{fraction}Z"
+    )
+    assert interval.to_dict()["properties"] == {
+        "datetime": None,
+        "start_datetime": start,
+        "end_datetime": end,
+    }
 
 
 def test_to_dict(naip):
