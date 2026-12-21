@@ -70,6 +70,35 @@ def item_geometries_to_wkb(item: pystac.Item | dict[str, Any]) -> dict[str, Any]
     return wkb_item
 
 
+def _mixed_list_path(items: Sequence[dict[str, Any]]) -> str | None:
+    """Locate list/scalar conflicts only after Arrow's JSON inference fails."""
+    shapes: dict[tuple[str, ...], bool] = {}
+
+    def visit(value: Any, path: tuple[str, ...]) -> str | None:
+        if value is None:
+            return None
+        sequence = isinstance(value, (list, tuple))
+        if shapes.setdefault(path, sequence) != sequence:
+            return ".".join(path)
+        if isinstance(value, dict):
+            for key, child in value.items():
+                conflict = visit(child, (*path, key))
+                if conflict is not None:
+                    return conflict
+        elif sequence:
+            for child in value:
+                conflict = visit(child, (*path, "[]"))
+                if conflict is not None:
+                    return conflict
+        return None
+
+    for item in items:
+        conflict = visit(item, ())
+        if conflict is not None:
+            return conflict
+    return None
+
+
 def _pop_geometry_array(wkb_items: Sequence[dict[str, Any]]) -> pa.Array:
     """Move the geometries out of `wkb_items` into one binary array."""
     geometries = [item["geometry"] for item in wkb_items]
@@ -197,10 +226,16 @@ class StacJsonBatch:
                         xmin, ymin, xmax, ymax = bbox
                         wkb_item["bbox"] = [xmin, ymin, None, xmax, ymax, None]
 
-        if schema is not None:
-            array = pa.array(wkb_items, type=pa.struct(schema))
-        else:
-            array = pa.array(wkb_items)
+        try:
+            array = pa.array(
+                wkb_items, type=pa.struct(schema) if schema is not None else None
+            )
+        except pa.ArrowInvalid as exc:
+            if schema is None and "cannot mix list and non-list" in str(exc):
+                path = _mixed_list_path(wkb_items)
+                if path is not None:
+                    raise pa.ArrowInvalid(f"{path}: {exc}") from exc
+            raise
 
         batch = pa.RecordBatch.from_struct_array(array)
         if geometry is not None:

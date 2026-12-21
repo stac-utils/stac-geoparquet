@@ -845,3 +845,20 @@ def test_inferred_schema_update_from_schema():
 
     assert "extra" in schema.inner.field("properties").type.names
     assert schema.to_geoparquet().field("bbox").type.num_fields == 6
+
+
+@pytest.mark.parametrize("location", ["properties", "assets"])
+def test_mixed_list_reports_field(location):
+    items = list(_read_items("naip-pc"))[:3]
+    for item, value in zip(items, [None, "one", ["two"]]):
+        if location == "properties":
+            item["properties"]["tags"] = value
+        else:
+            item["assets"]["example"] = {"href": "data.tif", "tags": value}
+
+    expected = "properties.tags" if location == "properties" else "assets.example.tags"
+    with pytest.raises(pa.ArrowInvalid) as err:
+        parse_stac_items_to_arrow(items).read_all()
+    assert expected in str(err.value)
+    assert "cannot mix list and non-list" in str(err.value)
+    assert isinstance(err.value.__cause__, pa.ArrowInvalid)
